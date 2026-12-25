@@ -1,4 +1,4 @@
-name: Build PidoriLocker APK from ZIP
+name: Build PidoriLocker APK
 
 on:
   workflow_dispatch:
@@ -25,50 +25,28 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
 
-      - name: Unpack project ZIP
+      - name: Unpack ZIP
         run: |
-          if [ -f PidoriLocker.zip ]; then
+          if [ -f PidoriLocker-ready.zip ]; then
+            unzip -o PidoriLocker-ready.zip -d project
+          elif [ -f PidoriLocker.zip ]; then
             unzip -o PidoriLocker.zip -d project
-          elif [ -f PidoriLocker-with-workflow.zip ]; then
-            unzip -o PidoriLocker-with-workflow.zip -d project
           else
             echo "ZIP не найден"
             ls -la
             exit 1
           fi
-          find project -name "build.gradle" | head -5
+          find project -name "build.gradle" | head -10
 
-      - name: Move to project root
+      - name: Move project to root
         run: |
           if [ -d project/PidoriLocker ]; then
-            mv project/PidoriLocker/* .
-            mv project/PidoriLocker/.* . 2>/dev/null || true
+            cp -a project/PidoriLocker/. .
           else
-            mv project/* . 2>/dev/null || true
+            cp -a project/. .
           fi
           ls -la
-
-      - name: Ensure Gradle Wrapper
-        run: |
-          mkdir -p gradle/wrapper
-          curl -sL -o gradle/wrapper/gradle-wrapper.jar https://github.com/gradle/gradle/raw/v8.2.0/gradle/wrapper/gradle-wrapper.jar
-          echo "distributionBase=GRADLE_USER_HOME" > gradle/wrapper/gradle-wrapper.properties
-          echo "distributionPath=wrapper/dists" >> gradle/wrapper/gradle-wrapper.properties
-          echo "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip" >> gradle/wrapper/gradle-wrapper.properties
-          echo "zipStoreBase=GRADLE_USER_HOME" >> gradle/wrapper/gradle-wrapper.properties
-          echo "zipStorePath=wrapper/dists" >> gradle/wrapper/gradle-wrapper.properties
-          echo '#!/bin/sh' > gradlew
-          echo 'DIR=`dirname "$0"`' >> gradlew
-          echo 'CLASSPATH="$DIR/gradle/wrapper/gradle-wrapper.jar"' >> gradlew
-          echo 'if [ -n "$JAVA_HOME" ]; then' >> gradlew
-          echo 'JAVACMD="$JAVA_HOME/bin/java"' >> gradlew
-          echo 'else' >> gradlew
-          echo 'JAVACMD=java' >> gradlew
-          echo 'fi' >> gradlew
-          echo 'exec "$JAVACMD" -classpath "\( CLASSPATH" org.gradle.wrapper.GradleWrapperMain " \)@"' >> gradlew
           chmod +x gradlew
-          cat gradlew
-          ls -la gradle/wrapper/
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
