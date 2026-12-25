@@ -52,11 +52,23 @@ jobs:
         run: |
           mkdir -p gradle/wrapper
           curl -sL -o gradle/wrapper/gradle-wrapper.jar https://github.com/gradle/gradle/raw/v8.2.0/gradle/wrapper/gradle-wrapper.jar
-          printf 'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n' > gradle/wrapper/gradle-wrapper.properties
-          printf '#!/bin/sh\nAPP_HOME=\( ( cd " \){0%%/*}" && pwd -P ) || exit\nCLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar\nif [ -n "$JAVA_HOME" ] ; then\n  JAVACMD=$JAVA_HOME/bin/java\nelse\n  JAVACMD=java\nfi\nexec "$JAVACMD" -classpath "\( CLASSPATH" org.gradle.wrapper.GradleWrapperMain " \)@"\n' > gradlew
+          echo "distributionBase=GRADLE_USER_HOME" > gradle/wrapper/gradle-wrapper.properties
+          echo "distributionPath=wrapper/dists" >> gradle/wrapper/gradle-wrapper.properties
+          echo "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip" >> gradle/wrapper/gradle-wrapper.properties
+          echo "zipStoreBase=GRADLE_USER_HOME" >> gradle/wrapper/gradle-wrapper.properties
+          echo "zipStorePath=wrapper/dists" >> gradle/wrapper/gradle-wrapper.properties
+          echo '#!/bin/sh' > gradlew
+          echo 'DIR="\( (cd " \)(dirname "$0")" && pwd)"' >> gradlew
+          echo 'CLASSPATH="$DIR/gradle/wrapper/gradle-wrapper.jar"' >> gradlew
+          echo 'if [ -n "$JAVA_HOME" ]; then' >> gradlew
+          echo '  JAVACMD="$JAVA_HOME/bin/java"' >> gradlew
+          echo 'else' >> gradlew
+          echo '  JAVACMD="java"' >> gradlew
+          echo 'fi' >> gradlew
+          echo 'exec "$JAVACMD" -classpath "\( CLASSPATH" org.gradle.wrapper.GradleWrapperMain " \)@"' >> gradlew
           chmod +x gradlew
-          ls -la gradle/wrapper/
-          cat gradle/wrapper/gradle-wrapper.properties
+          ls -la
+          cat gradlew
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
