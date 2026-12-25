@@ -58,17 +58,17 @@ jobs:
           echo "zipStoreBase=GRADLE_USER_HOME" >> gradle/wrapper/gradle-wrapper.properties
           echo "zipStorePath=wrapper/dists" >> gradle/wrapper/gradle-wrapper.properties
           echo '#!/bin/sh' > gradlew
-          echo 'DIR="\( (cd " \)(dirname "$0")" && pwd)"' >> gradlew
+          echo 'DIR=`dirname "$0"`' >> gradlew
           echo 'CLASSPATH="$DIR/gradle/wrapper/gradle-wrapper.jar"' >> gradlew
           echo 'if [ -n "$JAVA_HOME" ]; then' >> gradlew
-          echo '  JAVACMD="$JAVA_HOME/bin/java"' >> gradlew
+          echo 'JAVACMD="$JAVA_HOME/bin/java"' >> gradlew
           echo 'else' >> gradlew
-          echo '  JAVACMD="java"' >> gradlew
+          echo 'JAVACMD=java' >> gradlew
           echo 'fi' >> gradlew
           echo 'exec "$JAVACMD" -classpath "\( CLASSPATH" org.gradle.wrapper.GradleWrapperMain " \)@"' >> gradlew
           chmod +x gradlew
-          ls -la
           cat gradlew
+          ls -la gradle/wrapper/
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
