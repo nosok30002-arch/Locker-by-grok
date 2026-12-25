@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout (нужен только чтобы был workflow)
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -30,40 +30,57 @@ jobs:
 
       - name: Unpack project ZIP
         run: |
-          # если зип лежит в корне репы
           if [ -f PidoriLocker.zip ]; then
             unzip -o PidoriLocker.zip -d project
           elif [ -f PidoriLocker-with-workflow.zip ]; then
             unzip -o PidoriLocker-with-workflow.zip -d project
           else
-            echo "ZIP не найден. Клади PidoriLocker.zip в корень репы."
+            echo "ZIP не найден"
             ls -la
             exit 1
           fi
-
-          # ищем где реально лежит build.gradle
           find project -name "build.gradle" | head -5
 
       - name: Move to project root
         run: |
-          # если после распаковки появилась папка PidoriLocker
           if [ -d project/PidoriLocker ]; then
             mv project/PidoriLocker/* .
             mv project/PidoriLocker/.* . 2>/dev/null || true
           else
-            mv project/* .
+            mv project/* . 2>/dev/null || true
           fi
           ls -la
 
-      - name: Ensure Gradle Wrapper
+      - name: Ensure Gradle Wrapper (Gradle 8.2)
         run: |
-          if [ ! -f gradlew ]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq gradle
-            gradle wrapper --gradle-version 8.2
-          fi
+          mkdir -p gradle/wrapper
+
+          curl -sL -o gradle/wrapper/gradle-wrapper.jar \
+            https://github.com/gradle/gradle/raw/v8.2.0/gradle/wrapper/gradle-wrapper.jar
+
+          cat > gradle/wrapper/gradle-wrapper.properties << 'EOF'
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+EOF
+
+          cat > gradlew << 'EOF'
+#!/bin/sh
+APP_HOME=\( ( cd " \){0%/*}" && pwd -P ) || exit
+CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
+if [ -n "$JAVA_HOME" ] ; then
+  JAVACMD=$JAVA_HOME/bin/java
+else
+  JAVACMD=java
+fi
+exec "$JAVACMD" -classpath "\( CLASSPATH" org.gradle.wrapper.GradleWrapperMain " \)@"
+EOF
+
           chmod +x gradlew
-          sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|' gradle/wrapper/gradle-wrapper.properties || true
+          ls -la
+          cat gradle/wrapper/gradle-wrapper.properties
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
