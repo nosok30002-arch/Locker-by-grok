@@ -1,18 +1,16 @@
-name: Build PidoriLocker APK
+name: Build PidoriLocker APK from ZIP
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  pull_request:
-  workflow_dispatch:
 
 jobs:
   build:
-    name: Assemble Debug APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout (нужен только чтобы был workflow)
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -20,56 +18,55 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          # cache убрал — из-за него и падало
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Show structure (debug)
         run: |
-          echo "=== pwd ==="
-          pwd
-          echo "=== ls -la ==="
-          ls -la
-          echo "=== find gradle files ==="
-          find . -name "*.gradle*" -o -name "gradle-wrapper.properties" | head -30
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" || true
 
-      - name: Ensure Gradle Wrapper
+      - name: Unpack project ZIP
         run: |
-          # если проект лежит во вложенной папке — ищем его
-          if [ -f app/build.gradle ] || [ -f build.gradle ]; then
-            ROOT="."
-          elif [ -f PidoriLocker/app/build.gradle ]; then
-            ROOT="PidoriLocker"
-            cd PidoriLocker
+          # если зип лежит в корне репы
+          if [ -f PidoriLocker.zip ]; then
+            unzip -o PidoriLocker.zip -d project
+          elif [ -f PidoriLocker-with-workflow.zip ]; then
+            unzip -o PidoriLocker-with-workflow.zip -d project
           else
-            echo "Не нашёл build.gradle. Структура:"
-            find . -type f | head -50
+            echo "ZIP не найден. Клади PidoriLocker.zip в корень репы."
+            ls -la
             exit 1
           fi
 
-          echo "Working in: $(pwd)"
+          # ищем где реально лежит build.gradle
+          find project -name "build.gradle" | head -5
 
+      - name: Move to project root
+        run: |
+          # если после распаковки появилась папка PidoriLocker
+          if [ -d project/PidoriLocker ]; then
+            mv project/PidoriLocker/* .
+            mv project/PidoriLocker/.* . 2>/dev/null || true
+          else
+            mv project/* .
+          fi
+          ls -la
+
+      - name: Ensure Gradle Wrapper
+        run: |
           if [ ! -f gradlew ]; then
             sudo apt-get update -qq
-            sudo apt-get install -y -qq gradle || true
+            sudo apt-get install -y -qq gradle
             gradle wrapper --gradle-version 8.2
           fi
           chmod +x gradlew
-
-          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
-            sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|' gradle/wrapper/gradle-wrapper.properties
-          fi
+          sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|' gradle/wrapper/gradle-wrapper.properties || true
 
       - name: Build Debug APK
-        run: |
-          if [ -f PidoriLocker/gradlew ]; then
-            cd PidoriLocker
-          fi
-          ./gradlew assembleDebug --stacktrace --no-daemon
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
@@ -77,8 +74,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PidoriLocker-debug
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            PidoriLocker/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
