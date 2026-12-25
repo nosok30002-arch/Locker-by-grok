@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -20,37 +20,65 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
+          # cache убрал — из-за него и падало
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Accept Android licenses
+      - name: Accept licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Ensure Gradle Wrapper exists
+      - name: Show structure (debug)
         run: |
+          echo "=== pwd ==="
+          pwd
+          echo "=== ls -la ==="
+          ls -la
+          echo "=== find gradle files ==="
+          find . -name "*.gradle*" -o -name "gradle-wrapper.properties" | head -30
+
+      - name: Ensure Gradle Wrapper
+        run: |
+          # если проект лежит во вложенной папке — ищем его
+          if [ -f app/build.gradle ] || [ -f build.gradle ]; then
+            ROOT="."
+          elif [ -f PidoriLocker/app/build.gradle ]; then
+            ROOT="PidoriLocker"
+            cd PidoriLocker
+          else
+            echo "Не нашёл build.gradle. Структура:"
+            find . -type f | head -50
+            exit 1
+          fi
+
+          echo "Working in: $(pwd)"
+
           if [ ! -f gradlew ]; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq gradle || true
             gradle wrapper --gradle-version 8.2
-            chmod +x gradlew
-          else
-            chmod +x gradlew
           fi
+          chmod +x gradlew
+
           if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
             sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.2-bin.zip|' gradle/wrapper/gradle-wrapper.properties
           fi
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+        run: |
+          if [ -f PidoriLocker/gradlew ]; then
+            cd PidoriLocker
+          fi
+          ./gradlew assembleDebug --stacktrace --no-daemon
         env:
-          GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process"
+          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
-      - name: Upload Debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PidoriLocker-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            PidoriLocker/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
